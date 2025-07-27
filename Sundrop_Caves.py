@@ -1,5 +1,6 @@
 import random
 import json
+import os
 
 # STATIC VARIABLES
 LEVEL_FILE = "level1.txt"
@@ -63,6 +64,12 @@ load = 0
 
 # Utils
 # https://www.jetbrains.com/help/pycharm/creating-documentation-comments.html
+
+def clearScreen():
+    """
+    Clears the terminal screen using the cls command.
+    """
+    os.system('cls')
 
 def checkBounds(x: int, y: int):
     """
@@ -235,7 +242,7 @@ def loadGame(save_file: str):
     pass
 
 
-# Game Logic
+# Game Func
 
 def initializeNewGame(name: str):
     """
@@ -343,3 +350,137 @@ def printPlayerInfo():
     print(f"Steps taken: {player['steps_taken']}")
     print("------------------------------")
 
+def openTownShopMenu():
+    """
+    Opens the town shop
+    """
+
+    while True:
+        clearScreen()
+
+        currCapacity = player['capacity']
+        nextCapacity = currCapacity + 2
+        price = currCapacity * 2
+        playerBalance = player['coins']
+        print("----------------------- Shop Menu -------------------------")
+        print(f"(B)ackpack upgrade to carry {nextCapacity} items for {price} GP")
+        print("(L)eave shop")
+        print("-----------------------------------------------------------")
+        print(f"GP: {player['coins']}")
+        print("-----------------------------------------------------------")
+        choice = input("Your choice? ").strip().lower()
+
+        if choice == 'l':
+            return
+        elif choice == 'b':
+            if playerBalance >= price:
+                upgradeBackpack()
+                print(f"Congratulations! You can now carry {nextCapacity} items!")
+            else:
+                print("You don't have enough GP.")
+        else:
+            print("Invalid choice")
+            continue
+
+# Saving/Loading Funcs
+
+def newGame():
+    clearScreen()
+    name = input("Greetings, miner! What is your name? ").strip()
+    initializeNewGame(name)
+    print(f"Pleased to meet you, {name}. Welcome to Sundrop Town!")
+    
+    # Open town menu
+    townMenuLoop()
+
+def loadExistingGame():
+    clearScreen()
+
+# Ending Handlers
+
+def handleWin():
+    """
+    Handler function for when the player wins.
+    """
+    pass
+
+def mainGameLoop():
+    while True:
+        clearScreen()
+        print("---------------- Welcome to Sundrop Caves! ----------------")
+        print("You spent all your money to get the deed to a mine, a small")
+        print("backpack, a simple pickaxe and a magical portal stone.")
+        print("How quickly can you get the 500 GP you need to retire")
+        print("and live happily ever after?")
+        print("-----------------------------------------------------------")
+
+        print()
+
+        print("--- Main Menu ----")
+        print("(N)ew game")
+        print("(L)oad saved game")
+        print("(Q)uit")
+        print("------------------")
+
+        choice = input("Your choice? ").strip().lower()
+        if choice == 'n':
+            newGame()
+        elif choice == 'l':
+            loadExistingGame()
+        elif choice == 'q':
+            print("Thank you for playing Sundrop Caves!")
+            break
+        else:
+            print("Invalid choice.")
+            continue
+        
+def townMenuLoop():
+    """
+    Town menu
+
+    Auto sells ores when called
+    """
+    
+    clearScreen()
+    bpLoad = getBackpackLoad()
+    if bpLoad > 0:
+        messages = sellOres()
+        for m in messages:
+            print(m)
+        print(f"You now have {player['coins']} GP!")
+
+        if player['coins'] >= 500:
+            return handleWin()
+        
+    while True:
+        clearScreen()
+        print(f"DAY {player['day']}")
+        print("----- Sundrop Town -----")
+        print("(B)uy stuff")
+        print("See Player (I)nformation")
+        print("See Mine (M)ap")
+        print("Enter (E) mine")
+        print("Sa(V)e game")
+        print("(Q)uit to main menu")
+        print("------------------------")
+
+        choice = input("Your choice? ").strip().lower()
+
+        if choice == 'b':
+            openTownShopMenu()
+        elif choice == 'i':
+            clearScreen()
+            printPlayerInfo()
+        elif choice == 'm':
+            clearScreen()
+            printMapInTown()
+        elif choice == 'e':
+            # TODO: Enter mine
+            pass
+        elif choice == 'v':
+            saveGame()
+        elif choice == 'q':
+            break
+        else:
+            print("Invalid choice.")
+            continue
