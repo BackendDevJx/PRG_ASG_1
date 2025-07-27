@@ -146,9 +146,9 @@ def revealNearbyFog(x: int, y: int):
     :param y: position int y
     """
 
-    for _y in range(-1, 2):
-        for _x in range(-1, 2):
-            newx, newy = x + _x, y + _y
+    for dy in range(-1, 2):
+        for dx in range(-1, 2):
+            newx, newy = x + dx, y + dy
             if checkBounds(newx, newy):
                 fog_of_war[newy][newx] = True
     
@@ -180,6 +180,35 @@ def printMapInTown():
         print(line)
     print("+" + "-" * max_map_width + "+")
 
-# Debug
-loadMapFromLevel()
-printMapInTown()
+def printViewportMap(x: int, y: int):
+    """
+    prints the viewport centering from the x and y parameters
+
+    :param x: center position int x
+    :param y: center position int y
+    """
+
+    print("+---+")
+    for dy in range(-1, 2):
+        line = "|"
+        for dx in range(-1, 2):
+            newx, newy = x + dx, y + dy
+            if not checkBounds(newx, newy):
+                line += "#" # Walls
+            else:
+                if (newx, newy) == (x, y):
+                    line += "M" # Player position
+                else:
+                    if (newx, newy) == player['portal_position']:
+                        line += 'P' # Portal position
+                    else:
+                        c = mine_map[newy][newx]
+                        if c == ' ' or c == 'T':
+                            line += ' '
+                        else:
+                            # ORES
+                            line += c
+        line += "|"
+        print(line)
+    print("+---+")
+
