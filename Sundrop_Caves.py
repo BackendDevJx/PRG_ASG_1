@@ -312,3 +312,34 @@ def upgradeBackpack():
     else:
         return False
     
+def printPlayerInfo():
+    """
+    Prints player information
+    """
+
+    print("----- Player Information -----")
+    print(f"Name: {player['name']}")
+
+    # display player position
+    currPos = player['position']
+    print(f"Current position: ({currPos[0]}, {currPos[1]})")
+
+    # display player's pickaxe
+    pickaxeLevel = player['pickaxe_level']
+    pickaxeLevelString = PICKAXE_LEVELS.get(pickaxeLevel)[-1]
+    print(f"Pickaxe level: {pickaxeLevel} ({pickaxeLevelString})")
+
+    # Show ores that are in backpack
+    for ore in ['gold', 'silver', 'copper']:
+        print(f"{ore.capitalize()}: {player['backpack'][ore]}")
+
+    # Display other misc information that dont require calculation
+    bpLoad = getBackpackLoad()
+    bpCap = player['capacity']
+    print("------------------------------")
+    print(f"Load: {bpLoad} / {bpCap}")
+    print("------------------------------")
+    print(f"GP: {player['coins']}")
+    print(f"Steps taken: {player['steps_taken']}")
+    print("------------------------------")
+
