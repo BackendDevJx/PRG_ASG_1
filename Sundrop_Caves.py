@@ -212,3 +212,103 @@ def printViewportMap(x: int, y: int):
         print(line)
     print("+---+")
 
+# Game saving
+
+def saveGame(save_file: str):
+    """
+    Saves current game state to the given file path
+
+    :param save_file: file path
+    """
+    # TODO: Game Saving
+    pass
+
+def loadGame(save_file: str):
+    """
+    Loads game stats from the file path
+
+    :param save_file: file path
+
+    :return bool: True if successful
+    """
+    # TODO: Game Saving
+    pass
+
+
+# Game Logic
+
+def initializeNewGame(name: str):
+    """
+    Reset and initialize game state for a new game with the name parameter.
+
+    :param name: name of the new game.
+    """
+
+    # Reset variables.
+    global player, mine_map, fog_of_war, max_map_width, max_map_height
+    player['name'] = name
+    player['position'] = (0, 0)
+    player['portal_position'] = (0, 0)
+    player['pickaxe_level'] = 1
+    player['backpack'] = {
+        'copper':0,
+        'silver':0,
+        'gold':0
+    }
+    player['capacity'] = 10
+    player['coins'] = 0
+    player['steps_taken'] = 0
+    player['day'] = 1
+    
+    # Start Game
+    loadMapFromLevel()
+    revealNearbyFog(0, 0)
+
+def sellOres():
+    """
+    Sell all ore in backpack
+    Randomly generate prices per piece within range.
+    Update GP accordingly and reset backpack.
+
+    :return list[str]: a list of strings describing sales messages.
+    """
+    messages = []
+    total_gp_earned = 0
+    for mineral, count in player['backpack'].items():
+        if count > 0:
+            low, high = ORE_PIECES_RANGE[mineral]
+            price_per = random.randint(low, high)
+            amount = price_per * count
+            player['coins'] += amount
+            total_gp_earned += amount
+            messages.append(f"You sell {count} {mineral} ore for {amount} GP.")
+            player['backpack'][mineral] = 0
+    return messages
+
+def getBackpackLoad():
+    """
+    Retrieve the amount of items in the backpack.
+
+    :return int: Amount of items in the backpack
+    """
+
+    return sum(player['backpack'].values())
+
+def upgradeBackpack():
+    """
+    Upgrades the backpack of the user if they have enough money.
+
+    :return bool: True/False indicating whether it was successful.
+    """
+
+    currentBPSize = player['capacity']
+    newBPSize = currentBPSize + 2
+    price = currentBPSize * 2
+
+    if player['coins'] >= price:
+        player['coins'] -= price
+        player['capacity'] = newBPSize
+        return True
+    else:
+        return False
+    
