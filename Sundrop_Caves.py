@@ -81,7 +81,7 @@ def checkBounds(x: int, y: int):
 
     return 0 <= y < max_map_height and 0 <= x < max_map_width
 
-def getMineralAt(x: int, y: int):
+def getOreAt(x: int, y: int):
     """
     method to get the mineral at the specified position
 
@@ -117,10 +117,8 @@ def loadMapFromLevel():
         with open(LEVEL_FILE, 'r') as file:
             lines = file.readlines()
 
-        # Strip trailing "\n"s and make Map list.
-        cleanLines = []
-        for line in lines:
-            cleanLines.append(line.rstrip('\n'))
+        # BugFix #1 - Lines not clean due to me forgetting to use the newly assigned cleanLines variable, might as well override lines with the cleaned version.
+        lines = [line.rstrip('\n') for line in lines]
         
         # set Static variables
         # simple trick to get the largest length by creating a iterable map of the length of lines, then using the builtin max() function to find the larest
@@ -130,13 +128,14 @@ def loadMapFromLevel():
         # Create Map in mine_map List
         for line in lines:
             # i do this so we can use list * list to create the map easily.
-            row = [line]
+            # Bugfix #1 - each character gets stored separately, so the map prints correctly character by character like i want it to
+            row = list(line)
             if len(row) < max_map_width:
                 row += [' '] * (max_map_width - len(row))
-                mine_map.append(row)
+            mine_map.append(row)
         
         # Initialize fog of war map
-        for y in range(max_map_height):
+        for _ in range(max_map_height):
             row = [False] * max_map_width
             fog_of_war.append(row)
 
@@ -174,12 +173,6 @@ def printMapInTown():
                 line += "P"
             elif fog_of_war[y][x]:
                 c = mine_map[y][x]
-                if c == ' ':
-                    c = ' '
-                elif c == 'T':
-                    c = 'T'
-                else:
-                    c = c
                 line += c
             else:
                 line += '?'
@@ -453,7 +446,6 @@ def townMenuLoop():
             return handleWin()
         
     while True:
-        clearScreen()
         print(f"DAY {player['day']}")
         print("----- Sundrop Town -----")
         print("(B)uy stuff")
@@ -484,3 +476,5 @@ def townMenuLoop():
         else:
             print("Invalid choice.")
             continue
+
+mainGameLoop()
