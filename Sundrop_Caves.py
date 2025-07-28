@@ -71,6 +71,29 @@ def clearScreen():
     """
     os.system('cls')
 
+def displayError(title: str="default title", msg: str="default message"):
+    maxLength = max(len(title), len(msg))
+
+    MAX_BAR_LENGTH = 50
+    totalLen = min(maxLength + 4, MAX_BAR_LENGTH)
+
+    title = f" {title} "
+    if len(title) >= totalLen:
+        border = title[:totalLen]
+    else:
+        remaining = totalLen - len(title)
+        left = remaining // 2
+        right = remaining - left
+        border = "-" * left + title + "-" * right
+
+    print(border)
+    print(msg)
+    print('-' * totalLen)
+
+    response = input("Press ENTER to continue.").strip()
+    if response == "":
+        return
+
 def checkBounds(x: int, y: int):
     """
     method checks if x and y are out of bounds.
@@ -329,12 +352,16 @@ def printPlayerInfo():
     pickaxeLevelString = PICKAXE_LEVELS.get(pickaxeLevel)[-1]
     print(f"Pickaxe level: {pickaxeLevel} ({pickaxeLevelString})")
 
-    # Show ores that are in backpack
-    for ore in ['gold', 'silver', 'copper']:
-        print(f"{ore.capitalize()}: {player['backpack'][ore]}")
-
     # Display other misc information that dont require calculation
     bpLoad = getBackpackLoad()
+
+    # Show ores that are in backpack only if more than 1 ore.
+    if bpLoad > 0:
+        for ore in ['gold', 'silver', 'copper']:
+            oreCount = player['backpack'][ore]
+            if oreCount > 0:
+                print(f"{ore.capitalize()}: {oreCount}")
+
     bpCap = player['capacity']
     print("------------------------------")
     print(f"Load: {bpLoad} / {bpCap}")
@@ -370,7 +397,8 @@ def openTownShopMenu():
                 upgradeBackpack()
                 print(f"Congratulations! You can now carry {nextCapacity} items!")
             else:
-                print("You don't have enough GP.")
+                displayError("Insufficient Funds", "You don't have enough GP.")
+                continue
         else:
             print("Invalid choice")
             continue
