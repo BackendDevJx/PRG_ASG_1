@@ -106,7 +106,7 @@ def checkBounds(x: int, y: int):
 
 def getOreAt(x: int, y: int):
     """
-    method to get the mineral at the specified position
+    method to get the ore at the specified position
 
     :param x: position int x
     :param y: position int y
@@ -116,15 +116,15 @@ def getOreAt(x: int, y: int):
 
     return ORES.get(mine_map[y][x])
 
-def canMine(mineral: str):
+def canMine(ore: str):
     """
     method to check if input variable can be mined with the player's pickaxe.
 
-    :param mineral: String name of the mineral
+    :param ore: String name of the ore
 
     """
 
-    return mineral in PICKAXE_LEVELS[player['pickaxe_level']]
+    return ore in PICKAXE_LEVELS[player['pickaxe_level']]
 
 
 # Map Implementation
@@ -297,15 +297,15 @@ def sellOres():
     """
     messages = []
     total_gp_earned = 0
-    for mineral, count in player['backpack'].items():
+    for ore, count in player['backpack'].items():
         if count > 0:
-            low, high = ORE_PIECES_RANGE[mineral]
+            low, high = ORE_PIECES_RANGE[ore]
             price_per = random.randint(low, high)
             amount = price_per * count
             player['coins'] += amount
             total_gp_earned += amount
-            messages.append(f"You sell {count} {mineral} ore for {amount} GP.")
-            player['backpack'][mineral] = 0
+            messages.append(f"You sell {count} {ore} ore for {amount} GP.")
+            player['backpack'][ore] = 0
     return messages
 
 def getBackpackLoad():
