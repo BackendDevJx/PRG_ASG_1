@@ -57,10 +57,9 @@ max_map_height = 0
 # boolean to store whether its fogged or not
 fog_of_war = []
 
-# Mine instance variables (variables that change while in the mines)
+# Current instance variables (variables that change while in the mines)
 current_position = (0, 0)
 turns_left = MAX_STEPS_PER_DAY
-load = 0
 
 # Utils
 # https://www.jetbrains.com/help/pycharm/creating-documentation-comments.html
@@ -71,7 +70,21 @@ def clearScreen():
     """
     os.system('cls')
 
+def requireInteraction():
+    """
+    Prompts user interaction (ENTER) to continue.
+    """
+    response = input("Press ENTER to continue.").strip()
+    if response == "":
+        return
+
 def displayError(title: str="default title", msg: str="default message"):
+    """
+    Displays a beautiful error message
+
+    :param title: String of the title bar text
+    :parm msg: String of the subtext in the error view.
+    """    
     maxLength = max(len(title), len(msg))
 
     MAX_BAR_LENGTH = 50
@@ -90,9 +103,7 @@ def displayError(title: str="default title", msg: str="default message"):
     print(msg)
     print('-' * totalLen)
 
-    response = input("Press ENTER to continue.").strip()
-    if response == "":
-        return
+    requireInteraction()
 
 def checkBounds(x: int, y: int):
     """
@@ -127,7 +138,7 @@ def canMine(ore: str):
     return ore in PICKAXE_LEVELS[player['pickaxe_level']]
 
 
-# Map Implementation
+# Map Printing
 
 def loadMapFromLevel():
     """
@@ -299,7 +310,7 @@ def sellOres():
     total_gp_earned = 0
     for ore, count in player['backpack'].items():
         if count > 0:
-            low, high = ORE_PIECES_RANGE[ore]
+            low, high = ORE_SELL_PRICE_RANGE[ore]
             price_per = random.randint(low, high)
             amount = price_per * count
             player['coins'] += amount
@@ -307,6 +318,54 @@ def sellOres():
             messages.append(f"You sell {count} {ore} ore for {amount} GP.")
             player['backpack'][ore] = 0
     return messages
+
+def usePortal():
+    """
+    Use portal stone: place it at current position, return to town, sell ores, start new day.
+    """
+
+    player['portal_position'] = player['position']
+    clearScreen()
+    print("------------------------------------------------------")
+    print("You place your portal stone here and zap back to town.")
+    sell_messages = sellOres()
+    for msg in sell_messages:
+        print(msg)
+    if sell_messages:
+        print(f"You now have {player['gp']} GP!")
+    else:
+        print("You have no ore to sell.")
+    print("------------------------------------------------------")
+    requireInteraction()
+    endDay()
+
+def handleMiningAt(x: int, y: int):
+    """
+    Handles mining if player steps on a mineral node and backpack space available.
+    Update backpack accordingly. Return message string or None.
+    """
+    ore = getOreAt(x, y)
+    if not ore:
+
+        return None
+
+    if not canMine(ore):
+        return f"Your pickaxe is too weak to mine {ore}!"
+    
+    availableSpace = player['backpack_capacity'] - getBackpackLoad()
+    if availableSpace <= 0:
+        return "You can't carry any more, so you can't go that way."
+    
+    minYield, maxYield = ORE_PIECES_RANGE[ore]
+    # Yield is uniform random between min and max
+    count = random.randint(minYield, maxYield)
+
+    # limit by bp space to prevent overflow 
+    if count > availableSpace:
+        count = availableSpace
+    player['backpack'][ore] += count
+
+    return f"You mined {count} piece(s) of {ore}."
 
 def getBackpackLoad():
     """
@@ -334,6 +393,25 @@ def upgradeBackpack():
         return True
     else:
         return False
+    
+def printMineStatus():
+    """
+    Displays the Status bar
+    Turns left: %s Load: %s / %s Steps: %s
+    """
+    print(f"Turns left: {turns_left} Load: {getBackpackLoad()} / {player['backpack_capacity']} Steps: {player['steps_taken']}")
+    
+def printInMineView():
+    """
+    Displays Day, Viewport and Status bar
+    """
+    print("---------------------------------------------------")
+    print(f"DAY {player['day']}")
+    print("---------------------------------------------------")
+    printViewportMap(player['position'][0], player['position'][1])
+    printMineStatus()
+    print("(WASD) to move")
+    print("(M)ap, (I)nformation, (P)ortal, (Q)uit to main menu")
     
 def printPlayerInfo():
     """
@@ -369,6 +447,94 @@ def printPlayerInfo():
     print(f"GP: {player['coins']}")
     print(f"Steps taken: {player['steps_taken']}")
     print("------------------------------")
+
+def endDay():
+    """Increment day, reset player position to town, turns etc, do win check."""
+    player['day'] += 1
+    player['position'] = (0, 0)
+    # Redundant but keeping it for now
+    player['portal_position'] = player['portal_position']
+    revealNearbyFog(0, 0)
+    if player['gp'] >= 500:
+        handleWin()
+        requireInteraction()
+        return True
+    return False
+
+def movePlayer(dx: int, dy: int):
+    """
+    Move player relative to their current pos if possible.
+    Returns tuple(success, message)
+    Updates player position and state if moved.
+
+    :param dx: int x to move relative to current position
+    :param dy: int y to move relative to current position
+    """
+    global turns_left, load
+
+    x, y = player['position']
+    newx, newy = x + dx, y + dy
+
+    if not checkBounds(newx, newy):
+        return (False, "You can't move that way.")
+
+    # check tile
+    tile = mine_map[newy][newx]
+
+    # check if player can go to ore
+    isOre = tile in ORES.keys()
+
+    if isOre:
+        if getBackpackLoad() >= player['backpack_capacity']:
+            return (False, "You can't carry anewy more, so you can't go that way.")
+
+    # Move player
+    player['position'] = (newx, newy)
+    player['steps_taken'] += 1
+    turns_left -= 1
+
+    revealNearbyFog(newx, newy)
+
+    message = None
+    if tile == 'T':
+        # Return to town triggered explicitly not here, handled in mine_loop()
+        # but disallow move if mining full (already handled above), allow transit back
+        pass
+    elif isOre:
+        message = handleMiningAt(newx, newy)
+        # this is stupid, will change.
+        if message and "mined" in message:
+            mined_pieces = int(message.split()[2])
+            available_space = player['backpack_capacity'] - getBackpackLoad()
+            if mined_pieces == available_space and available_space < mined_pieces:
+                message += f"\n...but you can only carry {available_space} more piece(s)!"
+
+    return (True, message)
+
+def handleMove(key: str):
+    """
+    Handle player's move inputs
+    
+    :param key: String ['w', 'a', 's', 'd'] only.
+
+    :return bool: False if key is not W/A/S/D.
+    """
+    if key in ['w','a','s','d']:
+        dx = dy = 0
+        if key == 'w':
+            dy = -1
+        elif key == 'a':
+            dx = -1
+        elif key == 's':
+            dy = 1
+        elif key == 'd':
+            dx = 1
+        success, msg = movePlayer(dx, dy)
+        if not success:
+            print(msg)
+            requireInteraction()
+    else:
+        return False
 
 def openTownShopMenu():
     """
@@ -424,6 +590,8 @@ def handleWin():
     Handler function for when the player wins.
     """
     pass
+
+# Game Loops
 
 def mainGameLoop():
     while True:
@@ -495,8 +663,7 @@ def townMenuLoop():
             clearScreen()
             printMapInTown()
         elif choice == 'e':
-            # TODO: Enter mine
-            pass
+            mineGameLoop()
         elif choice == 'v':
             saveGame()
         elif choice == 'q':
@@ -504,5 +671,46 @@ def townMenuLoop():
         else:
             print("Invalid choice.")
             continue
+
+def mineGameLoop():
+    """
+    Main mine exploration Game Loop
+    """
+
+    global turns_left, current_position
+    player['position'] = player['portal_position']
+
+    revealNearbyFog(player['position'][0], player['position'][1])
+
+    global turns_left
+
+    while True:
+        clearScreen()
+        # Displays Viewport, Status bar and Menus. 
+        printInMineView()
+        
+        action = input("Action? ").strip().lower()
+        if action == 'q':
+            # Should save on quit?
+            # Currently not.
+            break
+        elif action == 'm':
+            clearScreen()
+            printMapInTown()
+            requireInteraction()
+        elif action == 'i':
+            clearScreen()
+            printPlayerInfo()
+            printMineStatus()
+            requireInteraction()
+        elif action == 'p':
+            confirm = input('Use portal stone to return to town? (y/n)').strip().lower()
+            if confirm == 'y':
+                usePortal()
+                break
+        elif action in ['w','a','s','d']:
+            pass
+
+
 
 mainGameLoop()
