@@ -8,6 +8,8 @@ LEVEL_FILE = "level1.txt"
 MAX_STEPS_PER_DAY = 20
 TARGET_GP = 500
 
+SAVE_FILE = "save.txt"
+
 ORES = {
     'C': 'copper',
     'S': 'silver',
@@ -272,8 +274,31 @@ def saveGame(save_file: str):
 
     :param save_file: file path
     """
-    # TODO: Game Saving
-    pass
+    try:
+        with open(save_file, 'w') as f:
+            # Save Player 
+            for key in ('name','pickaxe_level','capacity','coins','steps_taken','day'):
+                f.write(f"{key}:{player[key]}\n")
+
+            # Save Player position
+            f.write(f"px:{player['position'][0]}\n")
+            f.write(f"py:{player['position'][1]}\n")
+            f.write(f"portalx:{player['portal_position'][0]}\n")
+            f.write(f"portaly:{player['portal_position'][1]}\n")
+
+            # Save bp ores
+            for ore in ('copper','silver','gold'):
+                f.write(f"ore_{ore}:{player['backpack'][ore]}\n")
+
+            for row in fog_of_war:
+                f.write(''.join(['1' if x else '0' for x in row]) + '\n')
+
+            f.write("MAPSTART\n")
+            for row in mine_map:
+                f.write("".join(row) + "\n")
+    except Exception as e:
+        print("ERROR: Failed to save game:", e)
+        requireInteraction()
 
 def loadGame(save_file: str):
     """
@@ -283,8 +308,75 @@ def loadGame(save_file: str):
 
     :return bool: True if successful
     """
-    # TODO: Game Saving
-    pass
+    global player, mine_map, fog_of_war, max_map_width, max_map_height
+    if not os.path.isfile(save_file):
+        print("No saved game found.")
+        return False
+    
+    try:
+        with open(save_file, 'r') as f:
+            lines = f.readlines()
+
+        pl = {}
+        fog_lines = []
+        map_lines = []
+
+        state = 'player'
+        for line in lines:
+            line = line.rstrip('\n')
+            if line == "MAPSTART":
+                state = 'map'
+                continue
+            if state == 'player':
+                if ':' in line:
+                    key, val = line.split(':', 1)
+                    pl[key] = val
+                else:
+                    fog_lines.append(line)
+            elif state == 'map':
+                map_lines.append(line)
+            else:
+                fog_lines.append(line)
+
+        # Load player info
+        player['name'] = pl['name']
+        player['pickaxe_level'] = int(pl['pickaxe_level'])
+        player['capacity'] = int(pl['capacity'])
+        player['coins'] = int(pl['coins'])
+        player['steps_taken'] = int(pl['steps_taken'])
+        player['day'] = int(pl['day'])
+        # Positions
+        player['position'] = (int(pl['px']), int(pl['py']))
+        player['portal_position'] = (int(pl['portalx']), int(pl['portaly']))
+        # Backpack contents
+        for ore in ('copper','silver','gold'):
+            player['backpack'][ore] = int(pl[f'ore_{ore}'])
+
+        # Map and Fog
+        fog_of_war.clear()
+        for line in fog_lines:
+            # checks if all the lines only contain 0 or 1, to prevent bad data for the below block of code
+            if all(c in {'0', '1'} for c in line):
+                fog_row = [c=='1' for c in line]
+                fog_of_war.append(fog_row)
+
+        max_map_height = len(fog_of_war)
+        max_map_width = len(fog_of_war[0]) if max_map_height > 0 else 0
+
+        if map_lines:
+            mine_map.clear()
+            for row in map_lines:
+                r = list(row)
+                if len(r) < max_map_width:
+                    r += [' '] * (max_map_width - len(r))
+                mine_map.append(r)
+        else:
+            loadMapFromLevel()  # if save map loading fails, just reset the map from level file.
+        print(f"Game loaded. Welcome back, {player['name']}!")
+        return True
+    except Exception as e:
+        displayError("Data loading Error", e)
+        return False
 
 
 # Game Func
@@ -601,6 +693,8 @@ def newGame():
 
 def loadExistingGame():
     clearScreen()
+    loadGame(SAVE_FILE)
+    townMenuLoop()
 
 # Ending Handlers
 
@@ -684,7 +778,7 @@ def townMenuLoop():
         elif choice == 'e':
             mineGameLoop()
         elif choice == 'v':
-            saveGame()
+            saveGame(SAVE_FILE)
         elif choice == 'q':
             break
         else:
