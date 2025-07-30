@@ -30,7 +30,14 @@ ORE_SELL_PRICE_RANGE = {
 
 PICKAXE_LEVELS = {
     1: ['copper'],
-    # Future proofing
+    2: ['copper', 'silver'],
+    3: ['copper', 'silver', 'gold']
+}
+
+PICKAXE_LEVELS_PRICE = {
+    1: 0,
+    2: 50,
+    3: 150
 }
 
 # Player "Class"
@@ -56,7 +63,6 @@ max_map_width = 0
 max_map_height = 0
 
 # Fog map
-# boolean to store whether its fogged or not
 fog_of_war = []
 
 # Current instance variables (variables that change while in the mines)
@@ -64,11 +70,14 @@ current_position = (0, 0)
 turns_left = MAX_STEPS_PER_DAY
 
 # Utils
+# Documentation style
 # https://www.jetbrains.com/help/pycharm/creating-documentation-comments.html
 
 def clearScreen():
     """
     Clears the terminal screen using the cls command.
+
+    Windows Only. Linux uses 'clear' cmd
     """
     os.system('cls')
 
@@ -144,19 +153,18 @@ def removeOreAt(x: int, y: int):
     if not checkBounds(x, y):
         return False
 
+    # set to empty space i guess
     mine_map[y][x] = ' '
     return True
 
 def canMine(ore: str):
     """
-    method to check if input variable can be mined with the player's pickaxe.
+    method to check if ore variable can be mined with the player's current pickaxe.
 
     :param ore: String name of the ore
-
     """
 
     return ore in PICKAXE_LEVELS[player['pickaxe_level']]
-
 
 # Map Printing
 
@@ -171,7 +179,9 @@ def loadMapFromLevel():
         with open(LEVEL_FILE, 'r') as file:
             lines = file.readlines()
 
-        # BugFix #1 - Lines not clean due to me forgetting to use the newly assigned cleanLines variable, might as well override lines with the cleaned version.
+        # BugFix #1 - Lines not clean due to me forgetting to use the newly assigned cleanLines variable
+        # might as well override lines with the cleaned version.
+        # using rstrip only removes trailing, instead of everything like strip()
         lines = [line.rstrip('\n') for line in lines]
         
         # set Static variables
@@ -181,8 +191,10 @@ def loadMapFromLevel():
         
         # Create Map in mine_map List
         for line in lines:
-            # i do this so we can use list * list to create the map easily.
-            # Bugfix #1 - each character gets stored separately, so the map prints correctly character by character like i want it to
+            # list * list to create the map easily.
+
+            # Bugfix #1 - each character gets stored separately, so the map
+            # prints correctly character by character like i want it to
             row = list(line)
             if len(row) < max_map_width:
                 row += [' '] * (max_map_width - len(row))
@@ -194,8 +206,8 @@ def loadMapFromLevel():
             fog_of_war.append(row)
 
     except Exception as e:
-        print(f"Failed to load map from {LEVEL_FILE}:\n{e}")
         # 0 is success code so we return non 0 int for any non-success error
+        displayError("Fatal Error", f"Failed to load map from {LEVEL_FILE}\n{e}")
         exit(1)
 
 def revealNearbyFog(x: int, y: int):
@@ -214,7 +226,7 @@ def revealNearbyFog(x: int, y: int):
     
 def printMapInTown():
     """
-    Prints the Map when the player is in Town Menu
+    Town Menu Map (Forces the M to be at 0,0) while displaying only explored areas.
     """
 
     print("+" + "-" * max_map_width + "+")
@@ -276,7 +288,9 @@ def saveGame(save_file: str):
     """
     try:
         with open(save_file, 'w') as f:
-            # Save Player 
+            # Save Player
+            # would have done player.keys() but i dont want some of the stuff
+            # to be saved in this part of the savefile.
             for key in ('name','pickaxe_level','capacity','coins','steps_taken','day'):
                 f.write(f"{key}:{player[key]}\n")
 
@@ -293,12 +307,12 @@ def saveGame(save_file: str):
             for row in fog_of_war:
                 f.write(''.join(['1' if x else '0' for x in row]) + '\n')
 
+            # separator
             f.write("MAPSTART\n")
             for row in mine_map:
                 f.write("".join(row) + "\n")
     except Exception as e:
-        print("ERROR: Failed to save game:", e)
-        requireInteraction()
+        displayError("Fatal Error", f"Unable to save Game. Game progress may be lost.")
 
 def loadGame(save_file: str):
     """
@@ -503,8 +517,29 @@ def upgradeBackpack():
         player['coins'] -= price
         player['capacity'] = newBPSize
         return True
-    else:
-        return False
+    
+    return False
+    
+def upgradePickaxe():
+    """
+    Upgrades the pickaxe of the user if they have a pickaxe that they
+    can upgrade to and have enough money
+
+    :return bool: True/False indicatating whether successful or not.
+    """
+    global player
+    
+    currPickaxe = player['pickaxe_level']
+    nextPickaxe = currPickaxe + 1
+    if nextPickaxe in PICKAXE_LEVELS:
+        price = PICKAXE_LEVELS_PRICE[nextPickaxe]
+        if player['coins'] >= price:
+            player['coins'] -= price
+            player['pickaxe_level'] += 1
+            return True
+    
+    return False
+
     
 def printMineStatus():
     """
@@ -659,7 +694,21 @@ def openTownShopMenu():
         nextCapacity = currCapacity + 2
         price = currCapacity * 2
         playerBalance = player['coins']
+
+
+        # what if the player has upgraded to max, so we wont show it
+        # if he doesnt have any pickaxe upgrade path.
+        pickaxeTxt = None
+        currPickaxe = player['pickaxe_level']
+        nextPickaxe = currPickaxe + 1
+        if nextPickaxe in PICKAXE_LEVELS:
+            nextPickaxePrice = PICKAXE_LEVELS_PRICE[nextPickaxe]
+            pickaxeTxt = f"(P)ickaxe upgrade to Level {nextPickaxe} to mine {PICKAXE_LEVELS.get(nextPickaxe)[-1]} ore for {nextPickaxePrice} GP"
+
+
         print("----------------------- Shop Menu -------------------------")
+        if pickaxeTxt:
+            print(pickaxeTxt)
         print(f"(B)ackpack upgrade to carry {nextCapacity} items for {price} GP")
         print("(L)eave shop")
         print("-----------------------------------------------------------")
@@ -676,6 +725,11 @@ def openTownShopMenu():
             else:
                 displayError("Insufficient Funds", "You don't have enough GP.")
                 continue
+        elif choice == 'p':
+            if upgradePickaxe():
+                print(f"Congratulations! Your pickaxe is now Level {nextPickaxe}!")
+            else:
+                displayError("Insufficient Funds", "You dont have enough GP for pickaxe upgrade.")
         else:
             print("Invalid choice")
             continue
@@ -782,7 +836,6 @@ def townMenuLoop():
         elif choice == 'q':
             break
         else:
-            print("Invalid choice.")
             continue
 
 def mineGameLoop():
