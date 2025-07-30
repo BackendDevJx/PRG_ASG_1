@@ -111,6 +111,8 @@ def checkBounds(x: int, y: int):
 
     :param x: position int x to be checked
     :param y: position int y to be checked
+
+    :return bool: if out of bounds or not.
     """
 
     return 0 <= y < max_map_height and 0 <= x < max_map_width
@@ -126,6 +128,22 @@ def getOreAt(x: int, y: int):
     """
 
     return ORES.get(mine_map[y][x])
+
+def removeOreAt(x: int, y: int):
+    """
+    method to get the ore at the specified position
+
+    :param x: position int x
+    :param y: position int y
+
+    :return bool:
+    """
+
+    if not checkBounds(x, y):
+        return False
+
+    mine_map[y][x] = ' '
+    return True
 
 def canMine(ore: str):
     """
@@ -332,7 +350,7 @@ def usePortal():
     for msg in sell_messages:
         print(msg)
     if sell_messages:
-        print(f"You now have {player['gp']} GP!")
+        print(f"You now have {player['coins']} GP!")
     else:
         print("You have no ore to sell.")
     print("------------------------------------------------------")
@@ -346,15 +364,17 @@ def handleMiningAt(x: int, y: int):
     """
     ore = getOreAt(x, y)
     if not ore:
-
         return None
 
     if not canMine(ore):
         return f"Your pickaxe is too weak to mine {ore}!"
     
-    availableSpace = player['backpack_capacity'] - getBackpackLoad()
+    availableSpace = player['capacity'] - getBackpackLoad()
     if availableSpace <= 0:
         return "You can't carry any more, so you can't go that way."
+    
+    if not removeOreAt(x, y):
+        return f"Unable to mine ore at {x}, {y}"
     
     minYield, maxYield = ORE_PIECES_RANGE[ore]
     # Yield is uniform random between min and max
@@ -399,7 +419,7 @@ def printMineStatus():
     Displays the Status bar
     Turns left: %s Load: %s / %s Steps: %s
     """
-    print(f"Turns left: {turns_left} Load: {getBackpackLoad()} / {player['backpack_capacity']} Steps: {player['steps_taken']}")
+    print(f"Turns left: {turns_left} Load: {getBackpackLoad()} / {player['capacity']} Steps: {player['steps_taken']}")
     
 def printInMineView():
     """
@@ -455,7 +475,7 @@ def endDay():
     # Redundant but keeping it for now
     player['portal_position'] = player['portal_position']
     revealNearbyFog(0, 0)
-    if player['gp'] >= 500:
+    if player['coins'] >= 500:
         handleWin()
         requireInteraction()
         return True
@@ -472,6 +492,9 @@ def movePlayer(dx: int, dy: int):
     """
     global turns_left, load
 
+    if turns_left <= 0:
+        return (False, "You are exhausted.")
+
     x, y = player['position']
     newx, newy = x + dx, y + dy
 
@@ -485,8 +508,8 @@ def movePlayer(dx: int, dy: int):
     isOre = tile in ORES.keys()
 
     if isOre:
-        if getBackpackLoad() >= player['backpack_capacity']:
-            return (False, "You can't carry anewy more, so you can't go that way.")
+        if getBackpackLoad() >= player['capacity']:
+            return (False, "You can't carry any more, so you can't go that way.")
 
     # Move player
     player['position'] = (newx, newy)
@@ -505,7 +528,7 @@ def movePlayer(dx: int, dy: int):
         # this is stupid, will change.
         if message and "mined" in message:
             mined_pieces = int(message.split()[2])
-            available_space = player['backpack_capacity'] - getBackpackLoad()
+            available_space = player['capacity'] - getBackpackLoad()
             if mined_pieces == available_space and available_space < mined_pieces:
                 message += f"\n...but you can only carry {available_space} more piece(s)!"
 
@@ -516,8 +539,6 @@ def handleMove(key: str):
     Handle player's move inputs
     
     :param key: String ['w', 'a', 's', 'd'] only.
-
-    :return bool: False if key is not W/A/S/D.
     """
     if key in ['w','a','s','d']:
         dx = dy = 0
@@ -533,8 +554,6 @@ def handleMove(key: str):
         if not success:
             print(msg)
             requireInteraction()
-    else:
-        return False
 
 def openTownShopMenu():
     """
@@ -685,6 +704,12 @@ def mineGameLoop():
     global turns_left
 
     while True:
+        if turns_left <= 0:
+            turns_left = 0
+            print("You are exhausted.")
+            usePortal()
+            break
+
         clearScreen()
         # Displays Viewport, Status bar and Menus. 
         printInMineView()
@@ -709,8 +734,6 @@ def mineGameLoop():
                 usePortal()
                 break
         elif action in ['w','a','s','d']:
-            pass
-
-
+            handleMove(action)
 
 mainGameLoop()
