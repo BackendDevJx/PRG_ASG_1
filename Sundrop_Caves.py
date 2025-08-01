@@ -58,6 +58,7 @@ player = {
 }
 
 # Initiate Map "class"
+original_map = []
 mine_map = []
 max_map_width = 0
 max_map_height = 0
@@ -198,12 +199,17 @@ def loadMapFromLevel():
             row = list(line)
             if len(row) < max_map_width:
                 row += [' '] * (max_map_width - len(row))
-            mine_map.append(row)
+            original_map.append(row)
         
         # Initialize fog of war map
         for _ in range(max_map_height):
             row = [False] * max_map_width
             fog_of_war.append(row)
+
+        # if we just add mine_map.append() here it will use the same memory address
+        # for each row so changing mine_map changes original map.
+        # avoided that by creating the map using a copy of each item instead. 
+        mine_map = list(map(list, original_map))
 
     except Exception as e:
         # 0 is success code so we return non 0 int for any non-success error
@@ -493,6 +499,20 @@ def handleMiningAt(x: int, y: int):
 
     return f"You mined {count} piece(s) of {ore}."
 
+def replenishOre():
+    """
+    20% chance to replenish all ore nodes at start of day.
+    """
+    chance = random.random()
+    if chance < 0.20:
+        for y in range(max_map_height):
+            for x in range(max_map_width):
+                orig_tile = original_map[y][x]
+                if orig_tile in ORES.keys():
+                    mine_map[y][x] = orig_tile
+        print("The ore veins seem to have replenished overnight!")
+        requireInteraction()
+
 def getBackpackLoad():
     """
     Retrieve the amount of items in the backpack.
@@ -602,6 +622,7 @@ def endDay():
     # Redundant but keeping it for now
     player['portal_position'] = player['portal_position']
     revealNearbyFog(0, 0)
+    replenishOre()
     if player['coins'] >= 500:
         handleWin()
         requireInteraction()
