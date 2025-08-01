@@ -1,5 +1,5 @@
 import random
-import json
+import re
 import os
 
 # STATIC VARIABLES
@@ -8,7 +8,8 @@ LEVEL_FILE = "level1.txt"
 MAX_STEPS_PER_DAY = 20
 TARGET_GP = 500
 
-SAVE_FILE = "save.txt"
+SAVES_DIR = "saves"
+TOP_SCORES_FILE = os.path.join(SAVES_DIR, "scores.txt")
 
 ORES = {
     'C': 'copper',
@@ -52,6 +53,7 @@ player = {
         'gold': 0
     },
     'capacity': 10,
+    # why gp and what does it even mean
     'coins': 0,
     'steps_taken': 0,
     'day': 1
@@ -73,6 +75,21 @@ turns_left = MAX_STEPS_PER_DAY
 # Utils
 # Documentation style
 # https://www.jetbrains.com/help/pycharm/creating-documentation-comments.html
+
+def createFolderIfNotExists():
+    if not os.path.isdir(SAVES_DIR):
+        os.makedirs(SAVES_DIR)
+
+def cleanFileName(name: str):
+    return re.sub(r'[^A-Za-z0-9_\-]', '_', name)
+
+def listSaves():
+    createFolderIfNotExists()
+    files = [f for f in os.listdir(SAVES_DIR) if f.endswith('.txt') and f != 'scores.txt']
+    return sorted(files)
+
+def getFullSavePath(save_name: str):
+    return os.path.join(SAVES_DIR, save_name)
 
 def clearScreen():
     """
@@ -286,41 +303,110 @@ def printViewportMap(x: int, y: int):
 
 # Game saving
 
-def saveGame(save_file: str):
+def saveScore(player_name, days, steps, coins):
+    createFolderIfNotExists()
+    with open(TOP_SCORES_FILE, 'a') as f:
+        # name|days|steps|coins
+        f.write(f"{player_name}|{days}|{steps}|{coins}\n")
+
+def loadScores():
+    createFolderIfNotExists()
+    scores = []
+    if not os.path.isfile(TOP_SCORES_FILE):
+        return scores
+    with open(TOP_SCORES_FILE, 'r') as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            parts = line.split('|')
+            if len(parts) == 4:
+                name, days, steps, coins = parts
+                try:
+                    days = int(days)
+                    steps = int(steps)
+                    coins = int(coins)
+                    scores.append({'name': name, 'days': days, 'steps': steps, 'coins': coins})
+                except:
+                    pass
+    return scores
+
+def print_top_scores():
+    scores = loadScores()
+    if not scores:
+        print("No scores recorded yet.")
+        return
+    # Sort by days asc, steps asc, gp desc
+    scores.sort(key=lambda x: (x['days'], x['steps'], -x['gp']))
+    print("----- Top 5 Sundrop Mountain Miners -----")
+    print(f"{'Rank':<5} {'Name':<15} {'Days':<5} {'Steps':<6} {'GP':<5}")
+    for i, s in enumerate(scores[:5], 1):
+        print(f"{i:<5} {s['name']:<15} {s['days']:<5} {s['steps']:<6} {s['gp']:<5}")
+    print("------------------------------------------")
+
+def saveGame():
     """
     Saves current game state to the given file path
 
     :param save_file: file path
     """
-    try:
-        with open(save_file, 'w') as f:
-            # Save Player
-            # would have done player.keys() but i dont want some of the stuff
-            # to be saved in this part of the savefile.
-            for key in ('name','pickaxe_level','capacity','coins','steps_taken','day'):
-                f.write(f"{key}:{player[key]}\n")
+    createFolderIfNotExists()
+    while True:
+        saves = listSaves()
+        print("Choose a save slot to overwrite or enter a new save name:")
+        for index, s in enumerate(saves, 1):
+            print(f"{index}. {s}")
+        print(f"{len(saves)+1}. [NEW SAVE]")
+        choice = input("Your choice (number or new name): ").strip()
+        if choice.isdigit():
+            i = int(choice)
+            if 1 <= i <= len(saves):
+                save_name = saves[i-1]
+            elif i == len(saves) + 1:
+                save_name = input("Enter new save name: ").strip()
+                save_name = cleanFileName(save_name)
+                save_name += ".txt"
+            else:
+                print("Invalid option.")
+                continue
+        else:
+            save_name = cleanFileName(choice)
+            save_name += ".txt"
+        full_path = getFullSavePath(save_name)
+        if os.path.exists(full_path):
+            confirm = input(f"Save '{save_name}' exists. Overwrite? (y/n): ").strip().lower()
+            if confirm != 'y':
+                continue
+        try:
+            with open(full_path, 'w') as f:
+                # Save Player
+                # would have done player.keys() but i dont want some of the stuff
+                # to be saved in this part of the savefile.
+                for key in ('name','pickaxe_level','capacity','coins','steps_taken','day'):
+                    f.write(f"{key}:{player[key]}\n")
 
-            # Save Player position
-            f.write(f"px:{player['position'][0]}\n")
-            f.write(f"py:{player['position'][1]}\n")
-            f.write(f"portalx:{player['portal_position'][0]}\n")
-            f.write(f"portaly:{player['portal_position'][1]}\n")
+                # Save Player position
+                f.write(f"px:{player['position'][0]}\n")
+                f.write(f"py:{player['position'][1]}\n")
+                f.write(f"portalx:{player['portal_position'][0]}\n")
+                f.write(f"portaly:{player['portal_position'][1]}\n")
 
-            # Save bp ores
-            for ore in ('copper','silver','gold'):
-                f.write(f"ore_{ore}:{player['backpack'][ore]}\n")
+                # Save bp ores
+                for ore in ('copper','silver','gold'):
+                    f.write(f"ore_{ore}:{player['backpack'][ore]}\n")
 
-            for row in fog_of_war:
-                f.write(''.join(['1' if x else '0' for x in row]) + '\n')
+                for row in fog_of_war:
+                    f.write(''.join(['1' if x else '0' for x in row]) + '\n')
 
-            # separator
-            f.write("MAPSTART\n")
-            for row in mine_map:
-                f.write("".join(row) + "\n")
-    except Exception as e:
-        displayError("Fatal Error", f"Unable to save Game. Game progress may be lost.")
+                # separator
+                f.write("MAPSTART\n")
+                for row in mine_map:
+                    f.write("".join(row) + "\n")
+            break
+        except Exception as e:
+            displayError("Fatal Error", f"Unable to save Game. Game progress may be lost.")
 
-def loadGame(save_file: str):
+def loadGame():
     """
     Loads game stats from the file path
 
@@ -329,12 +415,31 @@ def loadGame(save_file: str):
     :return bool: True if successful
     """
     global player, mine_map, fog_of_war, max_map_width, max_map_height
-    if not os.path.isfile(save_file):
+    createFolderIfNotExists()
+    saves = listSaves()
+    if not saves:
         print("No saved game found.")
+        requireInteraction()
         return False
     
+    print("Available saves:")
+    for idx, s in enumerate(saves, 1):
+        print(f"{idx}. {s}")
+    while True:
+        choice = input("Select save to load (number): ").strip()
+        if not choice.isdigit():
+            print("Please enter a valid number.")
+            continue
+        i = int(choice)
+        if 1 <= i <= len(saves):
+            save_name = saves[i-1]
+            break
+        else:
+            print("Invalid choice.")
+    full_path = getFullSavePath(save_name)
+
     try:
-        with open(save_file, 'r') as f:
+        with open(full_path, 'r') as f:
             lines = f.readlines()
 
         pl = {}
@@ -392,7 +497,8 @@ def loadGame(save_file: str):
                 mine_map.append(r)
         else:
             loadMapFromLevel()  # if save map loading fails, just reset the map from level file.
-        print(f"Game loaded. Welcome back, {player['name']}!")
+        print(f"Game {save_name} loaded. Welcome back, {player['name']}!")
+        requireInteraction()
         return True
     except Exception as e:
         displayError("Data loading Error", e)
@@ -504,7 +610,7 @@ def replenishOre():
     20% chance to replenish all ore nodes at start of day.
     """
     chance = random.random()
-    if chance < 0.20:
+    if chance < 0.2:
         for y in range(max_map_height):
             for x in range(max_map_width):
                 orig_tile = original_map[y][x]
@@ -768,8 +874,8 @@ def newGame():
 
 def loadExistingGame():
     clearScreen()
-    loadGame(SAVE_FILE)
-    townMenuLoop()
+    if loadGame():
+        townMenuLoop()
 
 # Ending Handlers
 
@@ -853,7 +959,7 @@ def townMenuLoop():
         elif choice == 'e':
             mineGameLoop()
         elif choice == 'v':
-            saveGame(SAVE_FILE)
+            saveGame()
         elif choice == 'q':
             break
         else:
