@@ -349,17 +349,18 @@ def loadScores():
                     pass
     return scores
 
-def print_top_scores():
+def printTopScores():
     scores = loadScores()
     if not scores:
         print("No scores recorded yet.")
         return
-    # Sort by days asc, steps asc, gp desc
-    scores.sort(key=lambda x: (x['days'], x['steps'], -x['gp']))
+    # Sort by days asc, steps asc, coins desc
+    # uses bubble sort to sort by days, steps
+    scores.sort(key=lambda x: (x['days'], x['steps'], -x['coins']))
     print("----- Top 5 Sundrop Mountain Miners -----")
-    print(f"{'Rank':<5} {'Name':<15} {'Days':<5} {'Steps':<6} {'GP':<5}")
+    print(f"{'Rank':<5} {'Name':<15} {'Days':<5} {'Steps':<6} {'coins':<5}")
     for i, s in enumerate(scores[:5], 1):
-        print(f"{i:<5} {s['name']:<15} {s['days']:<5} {s['steps']:<6} {s['gp']:<5}")
+        print(f"{i:<5} {s['name']:<15} {s['days']:<5} {s['steps']:<6} {s['coins']:<5}")
     print("------------------------------------------")
 
 def saveGame():
@@ -917,6 +918,7 @@ def mainGameLoop():
         print("(N)ew game")
         print("(L)oad saved game")
         print("(Q)uit")
+        print("(T)op Scores")
         print("------------------")
 
         choice = input("Your choice? ").strip().lower()
@@ -927,6 +929,10 @@ def mainGameLoop():
         elif choice == 'q':
             print("Thank you for playing Sundrop Caves!")
             break
+        elif choice == 't':
+            clearScreen()
+            printTopScores()
+            requireInteraction()
         else:
             print("Invalid choice.")
             continue
