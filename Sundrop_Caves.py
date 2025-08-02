@@ -77,18 +77,30 @@ turns_left = MAX_STEPS_PER_DAY
 # https://www.jetbrains.com/help/pycharm/creating-documentation-comments.html
 
 def createFolderIfNotExists():
+    """
+    creates "saves/" if it doesnt already exists
+    """
     if not os.path.isdir(SAVES_DIR):
         os.makedirs(SAVES_DIR)
 
 def cleanFileName(name: str):
+    """
+    remove any bad characters only allow a-z
+    """
     return re.sub(r'[^A-Za-z0-9_\-]', '_', name)
 
 def listSaves():
+    """
+    returns a sorted list of the save files that the player has.
+    """
     createFolderIfNotExists()
     files = [f for f in os.listdir(SAVES_DIR) if f.endswith('.txt') and f != 'scores.txt']
     return sorted(files)
 
 def getFullSavePath(save_name: str):
+    """
+    returns the full path of the save file.
+    """
     return os.path.join(SAVES_DIR, save_name)
 
 def clearScreen():
@@ -304,12 +316,18 @@ def printViewportMap(x: int, y: int):
 # Game saving
 
 def saveScore(player_name, days, steps, coins):
+    """
+    save score to scores file
+    """
     createFolderIfNotExists()
     with open(TOP_SCORES_FILE, 'a') as f:
         # name|days|steps|coins
         f.write(f"{player_name}|{days}|{steps}|{coins}\n")
 
 def loadScores():
+    """
+    Load scores from each save file
+    """
     createFolderIfNotExists()
     scores = []
     if not os.path.isfile(TOP_SCORES_FILE):
@@ -346,9 +364,7 @@ def print_top_scores():
 
 def saveGame():
     """
-    Saves current game state to the given file path
-
-    :param save_file: file path
+    Saves current game state. Prompts user which slot to save to.
     """
     createFolderIfNotExists()
     while True:
@@ -408,9 +424,7 @@ def saveGame():
 
 def loadGame():
     """
-    Loads game stats from the file path
-
-    :param save_file: file path
+    Loads game stats with a menu to prompt for which save slot to load from
 
     :return bool: True if successful
     """
