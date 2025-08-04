@@ -4,7 +4,6 @@ import os
 
 # STATIC VARIABLES
 LEVEL_FILE = "level1.txt"
-# TODO: Save File
 MAX_STEPS_PER_DAY = 20
 TARGET_GP = 500
 
@@ -200,10 +199,10 @@ def canMine(ore: str):
 
 def loadMapFromLevel():
     """
-    method to load the map from the LEVEL_FILE file.
+    method to load the original map from the LEVEL_FILE file.
     """
 
-    global mine_map, max_map_width, max_map_height, fog_of_war
+    global original_map, max_map_width, max_map_height, fog_of_war
 
     try:
         with open(LEVEL_FILE, 'r') as file:
@@ -229,16 +228,6 @@ def loadMapFromLevel():
             if len(row) < max_map_width:
                 row += [' '] * (max_map_width - len(row))
             original_map.append(row)
-        
-        # Initialize fog of war map
-        for _ in range(max_map_height):
-            row = [False] * max_map_width
-            fog_of_war.append(row)
-
-        # if we just add mine_map.append() here it will use the same memory address
-        # for each row so changing mine_map changes original map.
-        # avoided that by creating the map using a copy of each item instead. 
-        mine_map = list(map(list, original_map))
 
     except Exception as e:
         # 0 is success code so we return non 0 int for any non-success error
@@ -510,8 +499,10 @@ def loadGame():
                 if len(r) < max_map_width:
                     r += [' '] * (max_map_width - len(r))
                 mine_map.append(r)
+            loadMapFromLevel()
         else:
-            loadMapFromLevel()  # if save map loading fails, just reset the map from level file.
+            loadMapFromLevel()
+            mine_map = list(map(list, original_map))  # if save map loading fails, just reset the map from level file.
         print(f"Game {save_name} loaded. Welcome back, {player['name']}!")
         requireInteraction()
         return True
@@ -547,6 +538,13 @@ def initializeNewGame(name: str):
     
     # Start Game
     loadMapFromLevel()
+    # initialize clean mine_map from original map
+    mine_map = list(map(list, original_map))
+    # init new fog map
+    for _ in range(max_map_height):
+        row = [False] * max_map_width
+        fog_of_war.append(row)
+
     revealNearbyFog(0, 0)
 
 def sellOres():
@@ -588,7 +586,7 @@ def usePortal():
         print("You have no ore to sell.")
     print("------------------------------------------------------")
     requireInteraction()
-    endDay()
+    return endDay()
 
 def handleMiningAt(x: int, y: int):
     """
@@ -624,6 +622,7 @@ def replenishOre():
     """
     20% chance to replenish all ore nodes at start of day.
     """
+    # Fixed Bug #2 - loading from save_file does not create original_map
     chance = random.random()
     if chance < 0.2:
         for y in range(max_map_height):
@@ -746,7 +745,6 @@ def endDay():
     replenishOre()
     if player['coins'] >= 500:
         handleWin()
-        requireInteraction()
         return True
     return False
 
@@ -885,12 +883,12 @@ def newGame():
     print(f"Pleased to meet you, {name}. Welcome to Sundrop Town!")
     
     # Open town menu
-    townMenuLoop()
+    return townMenuLoop()
 
 def loadExistingGame():
     clearScreen()
     if loadGame():
-        townMenuLoop()
+        return townMenuLoop()
 
 # Ending Handlers
 
@@ -898,7 +896,12 @@ def handleWin():
     """
     Handler function for when the player wins.
     """
-    pass
+    saveScore(player['name'], player['day'], player['steps_taken'], player['coins'])
+    print(f"Woo-hoo! Well done, {player['name']}, you have {player['coins']} GP!")
+    print(f"You now have enough to retire and play video games every day.")
+    print(f"And it only took you {player['day']} days and {player['steps_taken']} steps! You win!")
+    return True
+
 
 # Game Loops
 
@@ -977,7 +980,9 @@ def townMenuLoop():
             clearScreen()
             printMapInTown()
         elif choice == 'e':
-            mineGameLoop()
+            if mineGameLoop():
+                requireInteraction()
+                return
         elif choice == 'v':
             saveGame()
         elif choice == 'q':
@@ -1001,7 +1006,8 @@ def mineGameLoop():
         if turns_left <= 0:
             turns_left = 0
             print("You are exhausted.")
-            usePortal()
+            if usePortal():
+                return True
             break
 
         clearScreen()
@@ -1025,7 +1031,8 @@ def mineGameLoop():
         elif action == 'p':
             confirm = input('Use portal stone to return to town? (y/n)').strip().lower()
             if confirm == 'y':
-                usePortal()
+                if usePortal():
+                    return True
                 break
         elif action in ['w','a','s','d']:
             handleMove(action)
