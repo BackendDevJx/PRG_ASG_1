@@ -51,6 +51,7 @@ player = {
         'silver': 0,
         'gold': 0
     },
+    'viewport': 3,
     'capacity': 10,
     # why gp and what does it even mean
     'coins': 0,
@@ -236,14 +237,22 @@ def loadMapFromLevel():
 
 def revealNearbyFog(x: int, y: int):
     """
-    method to open the fog map in a 3x3 area around the x and y coordinates.
+    method to open the fog map in a radius area around the x and y coordinates.
 
+    :param radius: radius of stuff
     :param x: position int x
     :param y: position int y
     """
 
-    for dy in range(-1, 2):
-        for dx in range(-1, 2):
+    radius = player['viewport']
+
+    if radius % 2 == 0:
+        exit(1)
+
+    half = radius // 2
+
+    for dy in range(-half, half):
+        for dx in range(-half, half):
             newx, newy = x + dx, y + dy
             if checkBounds(newx, newy):
                 fog_of_war[newy][newx] = True
@@ -270,18 +279,48 @@ def printMapInTown():
         print(line)
     print("+" + "-" * max_map_width + "+")
 
-def printViewportMap(x: int, y: int):
+def printMapInMines():
+    """
+    Map in Mines (Forces T to be at 0,0) while displaying only explored areas with player location.
+    """
+
+    print("+" + "-" * max_map_width + "+")
+    for y in range(max_map_height):
+        line = "|"
+        for x in range(max_map_width):
+            if (x, y) == (0, 0):
+                line += "T"
+            elif (x, y) == player['portal_position']:
+                line += "P"
+            elif (x, y) == player['position']:
+                line += "M"
+            elif fog_of_war[y][x]:
+                c = mine_map[y][x]
+                line += c
+            else:
+                line += '?'
+        line += "|"
+        print(line)
+    print("+" + "-" * max_map_width + "+")
+
+def printViewportMap(radius: int, x: int, y: int):
     """
     prints the viewport centering from the x and y parameters
 
+    :param radius: radius of viewport
     :param x: center position int x
     :param y: center position int y
     """
 
-    print("+---+")
-    for dy in range(-1, 2):
+    if radius % 2 == 0:
+        exit(1)
+
+    half = radius // 2
+
+    print("+" + "-" * radius + "+")
+    for dy in range(-half, half+1):
         line = "|"
-        for dx in range(-1, 2):
+        for dx in range(-half, half+1):
             newx, newy = x + dx, y + dy
             if not checkBounds(newx, newy):
                 line += "#" # Walls
@@ -300,7 +339,7 @@ def printViewportMap(x: int, y: int):
                             line += c
         line += "|"
         print(line)
-    print("+---+")
+    print("+" + "-" * radius + "+")
 
 # Game saving
 
@@ -388,7 +427,7 @@ def saveGame():
                 # Save Player
                 # would have done player.keys() but i dont want some of the stuff
                 # to be saved in this part of the savefile.
-                for key in ('name','pickaxe_level','capacity','coins','steps_taken','day'):
+                for key in ('name','pickaxe_level','viewport','capacity','coins','steps_taken','day'):
                     f.write(f"{key}:{player[key]}\n")
 
                 # Save Player position
@@ -470,6 +509,7 @@ def loadGame():
         # Load player info
         player['name'] = pl['name']
         player['pickaxe_level'] = int(pl['pickaxe_level'])
+        player['viewport'] = int(pl['viewport'])
         player['capacity'] = int(pl['capacity'])
         player['coins'] = int(pl['coins'])
         player['steps_taken'] = int(pl['steps_taken'])
@@ -531,6 +571,7 @@ def initializeNewGame(name: str):
         'silver':0,
         'gold':0
     }
+    player['viewport'] = 3
     player['capacity'] = 10
     player['coins'] = 0
     player['steps_taken'] = 0
@@ -695,7 +736,7 @@ def printInMineView():
     print("---------------------------------------------------")
     print(f"DAY {player['day']}")
     print("---------------------------------------------------")
-    printViewportMap(player['position'][0], player['position'][1])
+    printViewportMap(player['viewport'], player['position'][0], player['position'][1])
     printMineStatus()
     print("(WASD) to move")
     print("(M)ap, (I)nformation, (P)ortal, (Q)uit to main menu")
@@ -850,6 +891,7 @@ def openTownShopMenu():
         if pickaxeTxt:
             print(pickaxeTxt)
         print(f"(B)ackpack upgrade to carry {nextCapacity} items for {price} GP")
+        print(f"(M)agic torch to increase the viewport size to 5x5.")
         print("(L)eave shop")
         print("-----------------------------------------------------------")
         print(f"GP: {player['coins']}")
@@ -862,14 +904,24 @@ def openTownShopMenu():
             if playerBalance >= price:
                 upgradeBackpack()
                 print(f"Congratulations! You can now carry {nextCapacity} items!")
+                requireInteraction()
             else:
-                displayError("Insufficient Funds", "You don't have enough GP.")
+                displayError("Insufficient Funds", "You don't have enough GP for backpack upgrade.")
                 continue
         elif choice == 'p':
             if upgradePickaxe():
                 print(f"Congratulations! Your pickaxe is now Level {nextPickaxe}!")
+                requireInteraction()
             else:
                 displayError("Insufficient Funds", "You dont have enough GP for pickaxe upgrade.")
+        elif choice == 'm':
+            if playerBalance >= 50:
+                player['coins'] -= 50
+                player['viewport'] = 5
+                print(f"Congratulations! Your viewport is now 5x5!")
+                requireInteraction()
+            else:
+                displayError("Insufficient Funds", "You don't have enough GP for viewport upgrade.")
         else:
             print("Invalid choice")
             continue
@@ -901,7 +953,6 @@ def handleWin():
     print(f"You now have enough to retire and play video games every day.")
     print(f"And it only took you {player['day']} days and {player['steps_taken']} steps! You win!")
     return True
-
 
 # Game Loops
 
@@ -995,12 +1046,10 @@ def mineGameLoop():
     Main mine exploration Game Loop
     """
 
-    global turns_left, current_position
+    global turns_left, current_position, turns_left
     player['position'] = player['portal_position']
 
     revealNearbyFog(player['position'][0], player['position'][1])
-
-    global turns_left
 
     while True:
         if turns_left <= 0:
@@ -1021,7 +1070,7 @@ def mineGameLoop():
             break
         elif action == 'm':
             clearScreen()
-            printMapInTown()
+            printMapInMines()
             requireInteraction()
         elif action == 'i':
             clearScreen()
@@ -1029,11 +1078,9 @@ def mineGameLoop():
             printMineStatus()
             requireInteraction()
         elif action == 'p':
-            confirm = input('Use portal stone to return to town? (y/n)').strip().lower()
-            if confirm == 'y':
-                if usePortal():
-                    return True
-                break
+            if usePortal():
+                return True
+            break
         elif action in ['w','a','s','d']:
             handleMove(action)
 
