@@ -19,3 +19,12 @@ you are extremely lazy).
 Note that one day passes every time you return to town from the mine. Furthermore, you
 can only take 20 steps in the mine before you are exhausted and must return to town
 using your portal stone.
+
+# Implementations
+Program validation - Only does something when proper input is detected.
+Pickaxe level - Pickaxe upgrade levels.
+View Top Scores - by saving scores in a separate scores.txt file on win, it can be used to show the leaderboard of the top scores
+
+Nodes replenish - ALL Nodes are automatically replenished (20% chance) every time a new day starts
+Magic torch - 5x5 viewport upgrade
+Git Version and Control - Used since the start of the program, showing all changes made over time.

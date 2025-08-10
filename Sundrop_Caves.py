@@ -778,6 +778,9 @@ def movePlayer(dx: int, dy: int):
     x, y = player['position']
     newx, newy = x + dx, y + dy
 
+    player['steps_taken'] += 1
+    turns_left -= 1
+
     if not checkBounds(newx, newy):
         return (False, False, "You can't move that way.")
 
@@ -793,8 +796,6 @@ def movePlayer(dx: int, dy: int):
 
     # Move player
     player['position'] = (newx, newy)
-    player['steps_taken'] += 1
-    turns_left -= 1
 
     revealNearbyFog(newx, newy)
 
