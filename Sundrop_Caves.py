@@ -1,6 +1,7 @@
 import random
 import re
 import os
+import json
 
 # STATIC VARIABLES
 LEVEL_FILE = "level1.txt"
@@ -94,7 +95,7 @@ def listSaves():
     returns a sorted list of the save files that the player has.
     """
     createFolderIfNotExists()
-    files = [f for f in os.listdir(SAVES_DIR) if f.endswith('.txt') and f != 'scores.txt']
+    files = [f for f in os.listdir(SAVES_DIR) if f.endswith('.json') and f != 'scores.txt']
     return sorted(files)
 
 def getFullSavePath(save_name: str):
@@ -328,15 +329,18 @@ def printViewportMap(radius: int, x: int, y: int):
                 if (newx, newy) == (x, y):
                     line += "M" # Player position
                 else:
-                    if (newx, newy) == player['portal_position']:
-                        line += 'P' # Portal position
+                    if (newx, newy) == (0, 0):
+                        line += 'T' # Town position
+                    # elif (newx, newy) == player['portal_position']:
+                    #     line += 'P' # Portal position
                     else:
                         c = mine_map[newy][newx]
-                        if c == ' ' or c == 'T':
-                            line += ' '
-                        else:
-                            # ORES
-                            line += c
+                        line += c
+                        # if c == ' ':
+                        #     line += ' '
+                        # else:
+                        #     # ORES
+                        #     line += c
         line += "|"
         print(line)
     print("+" + "-" * radius + "+")
@@ -383,7 +387,7 @@ def printTopScores():
         print("No scores recorded yet.")
         return
     # Sort by days asc, steps asc, coins desc
-    # uses bubble sort to sort by days, steps
+    # uses bubble sort to sort by days, steps. if there still a tie it sorts by descending coins
     scores.sort(key=lambda x: (x['days'], x['steps'], -x['coins']))
     print("----- Top 5 Sundrop Mountain Miners -----")
     print(f"{'Rank':<5} {'Name':<15} {'Days':<5} {'Steps':<6} {'coins':<5}")
@@ -410,43 +414,38 @@ def saveGame():
             elif i == len(saves) + 1:
                 save_name = input("Enter new save name: ").strip()
                 save_name = cleanFileName(save_name)
-                save_name += ".txt"
+                save_name += ".json"
             else:
                 print("Invalid option.")
                 continue
         else:
             save_name = cleanFileName(choice)
-            save_name += ".txt"
+            save_name += ".json"
         full_path = getFullSavePath(save_name)
         if os.path.exists(full_path):
             confirm = input(f"Save '{save_name}' exists. Overwrite? (y/n): ").strip().lower()
             if confirm != 'y':
                 continue
         try:
+            game_data = {
+                'player': {
+                    'name': player['name'],
+                    'pickaxe_level': player['pickaxe_level'],
+                    'viewport': player['viewport'],
+                    'capacity': player['capacity'],
+                    'coins': player['coins'],
+                    'steps_taken': player['steps_taken'],
+                    'day': player['day'],
+                    'position': player['position'],
+                    'portal_position': player['portal_position'],
+                    'backpack': player['backpack']
+                },
+                'map': mine_map,
+                'fog_of_war': fog_of_war
+            }
+
             with open(full_path, 'w') as f:
-                # Save Player
-                # would have done player.keys() but i dont want some of the stuff
-                # to be saved in this part of the savefile.
-                for key in ('name','pickaxe_level','viewport','capacity','coins','steps_taken','day'):
-                    f.write(f"{key}:{player[key]}\n")
-
-                # Save Player position
-                f.write(f"px:{player['position'][0]}\n")
-                f.write(f"py:{player['position'][1]}\n")
-                f.write(f"portalx:{player['portal_position'][0]}\n")
-                f.write(f"portaly:{player['portal_position'][1]}\n")
-
-                # Save bp ores
-                for ore in ('copper','silver','gold'):
-                    f.write(f"ore_{ore}:{player['backpack'][ore]}\n")
-
-                for row in fog_of_war:
-                    f.write(''.join(['1' if x else '0' for x in row]) + '\n')
-
-                # separator
-                f.write("MAPSTART\n")
-                for row in mine_map:
-                    f.write("".join(row) + "\n")
+                json.dump(game_data, f)
             break
         except Exception as e:
             displayError("Fatal Error", f"Unable to save Game. Game progress may be lost.")
@@ -483,66 +482,39 @@ def loadGame():
 
     try:
         with open(full_path, 'r') as f:
-            lines = f.readlines()
-
-        pl = {}
-        fog_lines = []
-        map_lines = []
-
-        state = 'player'
-        for line in lines:
-            line = line.rstrip('\n')
-            if line == "MAPSTART":
-                state = 'map'
-                continue
-            if state == 'player':
-                if ':' in line:
-                    key, val = line.split(':', 1)
-                    pl[key] = val
-                else:
-                    fog_lines.append(line)
-            elif state == 'map':
-                map_lines.append(line)
-            else:
-                fog_lines.append(line)
-
+            game_data = json.load(f)
         # Load player info
-        player['name'] = pl['name']
-        player['pickaxe_level'] = int(pl['pickaxe_level'])
-        player['viewport'] = int(pl['viewport'])
-        player['capacity'] = int(pl['capacity'])
-        player['coins'] = int(pl['coins'])
-        player['steps_taken'] = int(pl['steps_taken'])
-        player['day'] = int(pl['day'])
-        # Positions
-        player['position'] = (int(pl['px']), int(pl['py']))
-        player['portal_position'] = (int(pl['portalx']), int(pl['portaly']))
-        # Backpack contents
+        p = game_data['player']
+        player['name'] = p['name']
+        player['pickaxe_level'] = p['pickaxe_level']
+        player['viewport'] = p['viewport']
+        player['capacity'] = p['capacity']
+        player['coins'] = p['coins']
+        player['steps_taken'] = p['steps_taken']
+        player['day'] = p['day']
+        player['position'] = tuple(p['position'])
+        player['portal_position'] = tuple(p['portal_position'])
+        # Backpack
         for ore in ('copper','silver','gold'):
-            player['backpack'][ore] = int(pl[f'ore_{ore}'])
+            player['backpack'][ore] = p['backpack'].get(ore, 0)
 
-        # Map and Fog
+        # Map and fog of war
         fog_of_war.clear()
-        for line in fog_lines:
-            # checks if all the lines only contain 0 or 1, to prevent bad data for the below block of code
-            if all(c in {'0', '1'} for c in line):
-                fog_row = [c=='1' for c in line]
-                fog_of_war.append(fog_row)
+        if 'fog_of_war' in game_data:
+            fog_of_war.extend([list(row) for row in game_data['fog_of_war']])
+        else:
+            # Fallback: reconstruct from original map or handle error
+            fog_of_war.clear()
 
-        max_map_height = len(fog_of_war)
-        max_map_width = len(fog_of_war[0]) if max_map_height > 0 else 0
-
-        if map_lines:
+        if 'map' in game_data:
             mine_map.clear()
-            for row in map_lines:
-                r = list(row)
-                if len(r) < max_map_width:
-                    r += [' '] * (max_map_width - len(r))
-                mine_map.append(r)
+            for row in game_data['map']:
+                mine_map.append(row)
+
             loadMapFromLevel()
         else:
             loadMapFromLevel()
-            mine_map = list(map(list, original_map))  # if save map loading fails, just reset the map from level file.
+            mine_map = list(map(list, original_map))
         print(f"Game {save_name} loaded. Welcome back, {player['name']}!")
         requireInteraction()
         return True
@@ -792,7 +764,7 @@ def endDay():
 def movePlayer(dx: int, dy: int):
     """
     Move player relative to their current pos if possible.
-    Returns tuple(success, message)
+    Returns tuple(success, isReturnToTown, message)
     Updates player position and state if moved.
 
     :param dx: int x to move relative to current position
@@ -807,7 +779,7 @@ def movePlayer(dx: int, dy: int):
     newx, newy = x + dx, y + dy
 
     if not checkBounds(newx, newy):
-        return (False, "You can't move that way.")
+        return (False, False, "You can't move that way.")
 
     # check tile
     tile = mine_map[newy][newx]
@@ -817,7 +789,7 @@ def movePlayer(dx: int, dy: int):
 
     if isOre:
         if getBackpackLoad() >= player['capacity']:
-            return (False, "You can't carry any more, so you can't go that way.")
+            return (False, False, "You can't carry any more, so you can't go that way.")
 
     # Move player
     player['position'] = (newx, newy)
@@ -828,9 +800,7 @@ def movePlayer(dx: int, dy: int):
 
     message = None
     if tile == 'T':
-        # Return to town triggered explicitly not here, handled in mine_loop()
-        # but disallow move if mining full (already handled above), allow transit back
-        pass
+        return (True, True, "")
     elif isOre:
         message = handleMiningAt(newx, newy)
         # this is stupid, will change.
@@ -840,11 +810,12 @@ def movePlayer(dx: int, dy: int):
             if mined_pieces == available_space and available_space < mined_pieces:
                 message += f"\n...but you can only carry {available_space} more piece(s)!"
 
-    return (True, message)
+    return (True, False, message)
 
 def handleMove(key: str):
     """
     Handle player's move inputs
+    Returns True if its to return to town.
     
     :param key: String ['w', 'a', 's', 'd'] only.
     """
@@ -858,7 +829,9 @@ def handleMove(key: str):
             dy = 1
         elif key == 'd':
             dx = 1
-        success, msg = movePlayer(dx, dy)
+        success, isReturnToTown, msg = movePlayer(dx, dy)
+        if isReturnToTown:
+            return True
         if not success:
             print(msg)
             requireInteraction()
@@ -1082,6 +1055,7 @@ def mineGameLoop():
                 return True
             break
         elif action in ['w','a','s','d']:
-            handleMove(action)
+            if handleMove(action):
+                return False
 
 mainGameLoop()
