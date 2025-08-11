@@ -248,7 +248,7 @@ def revealNearbyFog(x: int, y: int):
     radius = player['viewport']
 
     if radius % 2 == 0:
-        exit(1)
+        return displayError("Code error.")
 
     half = radius // 2
 
